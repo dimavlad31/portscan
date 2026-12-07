@@ -1,0 +1,58 @@
+{
+  "id": "10b08cdd-aaaf-43a4-99b3-d7938c789553",
+  "target": "127.0.0.1",
+  "ports": [
+    60965
+  ],
+  "concurrency": 32,
+  "agent_count": 4,
+  "stats": {
+    "scanned": 1,
+    "open": 1,
+    "closed": 0,
+    "inconclusive": 0,
+    "active": 0,
+    "peak_connections": 1
+  },
+  "ai_enabled": false,
+  "provider": "none",
+  "model": "",
+  "started": "2026-12-05T10:53:49.269Z",
+  "status": "completed",
+  "phase": 4,
+  "results": [
+    {
+      "port": 60965,
+      "state": "open",
+      "evidence": "TCP connect reușit",
+      "latency_ms": 4,
+      "service": "Necunoscut",
+      "confidence": "Ipoteză după numărul portului; serviciul nu a fost verificat."
+    }
+  ],
+  "events": [
+    {
+      "at": "2026-12-05T10:53:49.272Z",
+      "role": "Planificator",
+      "message": "Țintă validată: 127.0.0.1. 60965. TCP connect activ, maximum 32 conexiuni simultane, timeout 1000 ms."
+    },
+    {
+      "at": "2026-12-05T10:53:49.280Z",
+      "role": "Analist servicii",
+      "message": "Corelare cu registrul local de porturi. Numele serviciilor sunt ipoteze."
+    },
+    {
+      "at": "2026-12-05T10:53:49.282Z",
+      "role": "Autor raport",
+      "message": "Pregătire raport: sumar complet, porturi deschise, limite și jurnal. JSON păstrează toate probele."
+    },
+    {
+      "at": "2026-12-05T10:53:49.283Z",
+      "role": "Autor raport",
+      "message": "Raport final disponibil pentru descărcare."
+    }
+  ],
+  "analysis": "1/1 porturi verificate. Deschise: 1; închise: 0; neconcludente: 0. Nu s-au colectat bannere sau versiuni. Detecția de către firewall necesită loguri independente.",
+  "plan": "",
+  "finished": "2026-12-05T10:53:49.285Z"
+}

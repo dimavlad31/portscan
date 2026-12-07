@@ -1,0 +1,254 @@
+{
+  "id": "79820015-d9e4-4cb9-81ce-8b99dd250621",
+  "target": "127.0.0.1",
+  "ports": [
+    8787,
+    22,
+    5432
+  ],
+  "ai_enabled": true,
+  "provider": "ollama",
+  "model": "qwen3:4b-instruct",
+  "started": "2026-11-23T21:39:12.496Z",
+  "status": "completed",
+  "phase": 4,
+  "results": [
+    {
+      "port": 8787,
+      "state": "open",
+      "evidence": "TCP connect reușit",
+      "latency_ms": 1,
+      "service": "PortScope Lab",
+      "confidence": "Ipoteză după numărul portului; serviciul nu a fost verificat.",
+      "agent": "Agent Web"
+    },
+    {
+      "port": 22,
+      "state": "closed",
+      "evidence": "ECONNREFUSED",
+      "latency_ms": 2,
+      "service": "SSH",
+      "confidence": "Ipoteză după numărul portului; serviciul nu a fost verificat.",
+      "agent": "Agent infrastructură"
+    },
+    {
+      "port": 5432,
+      "state": "closed",
+      "evidence": "ECONNREFUSED",
+      "latency_ms": 1,
+      "service": "PostgreSQL",
+      "confidence": "Ipoteză după numărul portului; serviciul nu a fost verificat.",
+      "agent": "Agent date & alte servicii"
+    }
+  ],
+  "events": [
+    {
+      "at": "2026-11-23T21:39:12.498Z",
+      "role": "Sistem",
+      "message": "Verificare model Ollama local și suport pentru unelte."
+    },
+    {
+      "at": "2026-11-23T21:39:12.538Z",
+      "role": "Planificator",
+      "message": "Țintă validată: 127.0.0.1. 3 porturi. TCP connect, secvențial, timeout 1000 ms."
+    },
+    {
+      "at": "2026-11-23T21:39:16.537Z",
+      "role": "Agent Web",
+      "message": "Context separat; porturi alocate: 8787."
+    },
+    {
+      "at": "2026-11-23T21:39:18.547Z",
+      "role": "Agent Web",
+      "message": "Unealtă solicitată de AI: scan_tcp_ports(8787)"
+    },
+    {
+      "at": "2026-11-23T21:39:18.551Z",
+      "role": "Agent Web",
+      "message": "8787/tcp: open (1 ms)"
+    },
+    {
+      "at": "2026-11-23T21:39:20.258Z",
+      "role": "Agent Web",
+      "message": "1/1 porturi verificate prin apeluri de unealtă."
+    },
+    {
+      "at": "2026-11-23T21:39:20.260Z",
+      "role": "Agent infrastructură",
+      "message": "Context separat; porturi alocate: 22."
+    },
+    {
+      "at": "2026-11-23T21:39:22.185Z",
+      "role": "Agent infrastructură",
+      "message": "Unealtă solicitată de AI: scan_tcp_ports(22)"
+    },
+    {
+      "at": "2026-11-23T21:39:22.189Z",
+      "role": "Agent infrastructură",
+      "message": "22/tcp: closed (2 ms)"
+    },
+    {
+      "at": "2026-11-23T21:39:23.521Z",
+      "role": "Agent infrastructură",
+      "message": "1/1 porturi verificate prin apeluri de unealtă."
+    },
+    {
+      "at": "2026-11-23T21:39:23.523Z",
+      "role": "Agent date & alte servicii",
+      "message": "Context separat; porturi alocate: 5432."
+    },
+    {
+      "at": "2026-11-23T21:39:25.625Z",
+      "role": "Agent date & alte servicii",
+      "message": "Unealtă solicitată de AI: scan_tcp_ports(5432)"
+    },
+    {
+      "at": "2026-11-23T21:39:25.628Z",
+      "role": "Agent date & alte servicii",
+      "message": "5432/tcp: closed (1 ms)"
+    },
+    {
+      "at": "2026-11-23T21:39:27.913Z",
+      "role": "Agent date & alte servicii",
+      "message": "1/1 porturi verificate prin apeluri de unealtă."
+    },
+    {
+      "at": "2026-11-23T21:39:27.915Z",
+      "role": "Analist servicii",
+      "message": "Corelare cu registrul local de porturi. Numele serviciilor sunt ipoteze."
+    },
+    {
+      "at": "2026-11-23T21:39:30.412Z",
+      "role": "Autor raport",
+      "message": "Pregătire raport: metodologie, dovezi, limite, jurnal și consum API."
+    },
+    {
+      "at": "2026-11-23T21:39:34.993Z",
+      "role": "Autor raport",
+      "message": "Raport final disponibil pentru descărcare."
+    }
+  ],
+  "ai_calls": [
+    {
+      "provider": "ollama",
+      "role": "Planificator",
+      "model": "qwen3:4b-instruct",
+      "input_tokens": 309,
+      "output_tokens": 142,
+      "total_tokens": 451,
+      "status": "stop"
+    },
+    {
+      "provider": "ollama",
+      "role": "Agent Web",
+      "model": "qwen3:4b-instruct",
+      "input_tokens": 510,
+      "output_tokens": 25,
+      "total_tokens": 535,
+      "status": "stop"
+    },
+    {
+      "provider": "ollama",
+      "role": "Agent Web",
+      "model": "qwen3:4b-instruct",
+      "input_tokens": 601,
+      "output_tokens": 64,
+      "total_tokens": 665,
+      "status": "stop"
+    },
+    {
+      "provider": "ollama",
+      "role": "Agent infrastructură",
+      "model": "qwen3:4b-instruct",
+      "input_tokens": 509,
+      "output_tokens": 23,
+      "total_tokens": 532,
+      "status": "stop"
+    },
+    {
+      "provider": "ollama",
+      "role": "Agent infrastructură",
+      "model": "qwen3:4b-instruct",
+      "input_tokens": 592,
+      "output_tokens": 49,
+      "total_tokens": 641,
+      "status": "stop"
+    },
+    {
+      "provider": "ollama",
+      "role": "Agent date & alte servicii",
+      "model": "qwen3:4b-instruct",
+      "input_tokens": 515,
+      "output_tokens": 25,
+      "total_tokens": 540,
+      "status": "stop"
+    },
+    {
+      "provider": "ollama",
+      "role": "Agent date & alte servicii",
+      "model": "qwen3:4b-instruct",
+      "input_tokens": 603,
+      "output_tokens": 95,
+      "total_tokens": 698,
+      "status": "stop"
+    },
+    {
+      "provider": "ollama",
+      "role": "Analist servicii",
+      "model": "qwen3:4b-instruct",
+      "input_tokens": 385,
+      "output_tokens": 74,
+      "total_tokens": 459,
+      "status": "stop"
+    },
+    {
+      "provider": "ollama",
+      "role": "Autor raport",
+      "model": "qwen3:4b-instruct",
+      "input_tokens": 473,
+      "output_tokens": 169,
+      "total_tokens": 642,
+      "status": "stop"
+    }
+  ],
+  "analysis": "3/3 porturi verificate. Deschise: 1; închise: 2; neconcludente: 0. Nu s-au colectat bannere sau versiuni. Nu se poate stabili detecția de către firewall fără logurile acestuia.",
+  "plan": "Metoda TCP connect este activă și confirmă doar accesibilitatea portului, fără a identifica serviciul asociat. Fiecare port este verificat independent, fără ipoteze despre serviciu. Numele serviciilor sunt neverificate și nu sunt considerate confirmate. Conexiunea reușită indică doar că portul este deschis, nu că există un serviciu funcțional. Limita metodei este faptul că nu oferă informații despre natura serviciului, doar despre accesibilitatea portului.",
+  "branches": [
+    {
+      "role": "Agent Web",
+      "ports": [
+        8787
+      ],
+      "status": "completed",
+      "decisions": [
+        "Portul 8787 este deschis și a fost confirmat prin conexiune TCP reușită. Este observat că un serviciu numit „PortScope Lab” este o ipoteză neverificată. Nu există alte porturi în listă."
+      ],
+      "unscanned": []
+    },
+    {
+      "role": "Agent infrastructură",
+      "ports": [
+        22
+      ],
+      "status": "completed",
+      "decisions": [
+        "Portul 22 este în stare de închis (closed) cu evidență ECONNREFUSED și o latență de 2 ms. Nu există porturi rămase de verificat."
+      ],
+      "unscanned": []
+    },
+    {
+      "role": "Agent date & alte servicii",
+      "ports": [
+        5432
+      ],
+      "status": "completed",
+      "decisions": [
+        "Portul 5432 este în stare de închis (closed) cu evidență ECONNREFUSED și o latență de 1 ms. Nu a fost observat niciun serviciu accesibil pe acest port. Hipoteza că serviciul PostgreSQL este activă nu a fost verificată. Toate porturile alocate au fost scanate și nu au fost identificate servicii accesibile."
+      ],
+      "unscanned": []
+    }
+  ],
+  "analysis_ai": "Portul 8787 este accesibil și a fost confirmat prin conexiune TCP. Porturile 22 și 5432 sunt închise și nu pot fi accesate. Hipoteza privind prezența unui serviciu numit PortScope Lab nu a fost verificată.",
+  "summary_ai": "Portul 8787 este accesibil și a fost verificat prin conexiune TCP. Porturile 22 și 5432 sunt închise și nu pot fi abordate. Fără bannere sau versiuni, nu se poate identifica serviciul pe portul 8787. Absența de date de loguri firewall preclude evaluarea stării de securitate a acestuia. Recomandarea este să se mențină monitorizarea portului 8787 și să se evite orice acces neautorizat fără autorizare explicită. Nu se pot face inferențe privind serviciul sau vulnerabilitățile asociate.",
+  "finished": "2026-11-23T21:39:34.995Z"
+}

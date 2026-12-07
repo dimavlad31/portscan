@@ -1,0 +1,39 @@
+{
+  "id": "92906e2c-b000-4f94-956c-1549c063bdc5",
+  "stats": {
+    "scanned": 65535,
+    "open": 43,
+    "closed": 65491,
+    "inconclusive": 1,
+    "active": 0,
+    "peak_connections": 32
+  },
+  "seconds": 158.531,
+  "tokens": 7832,
+  "branches": [
+    {
+      "role": "Agent TCP 1",
+      "status": "completed",
+      "scanned": 16384,
+      "connections": 8
+    },
+    {
+      "role": "Agent TCP 2",
+      "status": "completed",
+      "scanned": 16384,
+      "connections": 8
+    },
+    {
+      "role": "Agent TCP 3",
+      "status": "completed",
+      "scanned": 16384,
+      "connections": 8
+    },
+    {
+      "role": "Agent TCP 4",
+      "status": "completed",
+      "scanned": 16383,
+      "connections": 8
+    }
+  ]
+}

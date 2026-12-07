@@ -1,0 +1,11 @@
+import fs from 'node:fs';
+let html=fs.readFileSync('public/index.html','utf8');
+const replace=(before,after)=>{if(!html.includes(before))throw Error('Missing HTML marker: '+before);html=html.replace(before,after);};
+replace('<option value="web">','<option value="all" selected>Toate porturile TCP · 65.535</option><option value="web">');
+replace('Porturi TCP <span>Maximum 32</span>','Porturi TCP <span>1–65535 · intervale acceptate</span>');
+replace('>80,443,8000,8080,8443,8787</textarea>','>1-65535</textarea>');
+replace('<div class="scan-specs"><span>1 conexiune simultană</span><span>Timeout: 1.000 ms</span></div>',`<div class="form-settings"><div><label for="agent-count">Agenți pentru loturi mari</label><select id="agent-count"><option value="1">1 agent</option><option value="2">2 agenți</option><option value="4" selected>4 agenți</option><option value="8">8 agenți</option></select></div><div><label for="concurrency">Conexiuni simultane</label><select id="concurrency"><option value="8">Maximum 8</option><option value="16">Maximum 16</option><option value="32" selected>Maximum 32</option></select></div></div><div class="scan-specs"><span>Plafon comun tuturor agenților</span><span>Timeout: 1.000 ms</span></div>`);
+replace('<div class="agents">','<div class="scan-progress-panel"><progress id="scan-progress" max="65535" value="0" aria-label="Progres scanare"></progress><span id="progress-label">În așteptare</span></div><div class="agents">');
+replace('<div id="results-empty"',`<div class="results-toolbar" id="results-toolbar" hidden><label for="result-filter">Afișează</label><select id="result-filter"><option value="open">Porturi deschise</option><option value="all">Toate rezultatele</option><option value="closed">Porturi închise</option><option value="inconclusive">Neconcludente</option></select><span id="page-label"></span><button type="button" id="page-prev" class="button secondary">Anterior</button><button type="button" id="page-next" class="button secondary">Următor</button></div><div id="results-empty"`);
+fs.writeFileSync('public/index.html',html);
+fs.copyFileSync('tmp/app-next.js','public/app.js');

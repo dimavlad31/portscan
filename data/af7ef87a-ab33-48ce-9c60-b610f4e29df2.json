@@ -1,0 +1,262 @@
+{
+  "id": "af7ef87a-ab33-48ce-9c60-b610f4e29df2",
+  "target": "127.0.0.1",
+  "ports": [
+    21,
+    22,
+    25,
+    53,
+    80,
+    110,
+    143,
+    443,
+    445,
+    1433,
+    3306,
+    3389,
+    5432,
+    6379,
+    8080,
+    8787
+  ],
+  "ai_enabled": false,
+  "started": "2026-11-23T21:09:58.920Z",
+  "status": "completed",
+  "phase": 4,
+  "results": [
+    {
+      "port": 21,
+      "state": "closed",
+      "evidence": "ECONNREFUSED",
+      "latency_ms": 1,
+      "service": "FTP",
+      "confidence": "Ipoteză după numărul portului; serviciul nu a fost verificat."
+    },
+    {
+      "port": 22,
+      "state": "closed",
+      "evidence": "ECONNREFUSED",
+      "latency_ms": 1,
+      "service": "SSH",
+      "confidence": "Ipoteză după numărul portului; serviciul nu a fost verificat."
+    },
+    {
+      "port": 25,
+      "state": "closed",
+      "evidence": "ECONNREFUSED",
+      "latency_ms": 1,
+      "service": "SMTP",
+      "confidence": "Ipoteză după numărul portului; serviciul nu a fost verificat."
+    },
+    {
+      "port": 53,
+      "state": "closed",
+      "evidence": "ECONNREFUSED",
+      "latency_ms": 1,
+      "service": "DNS TCP",
+      "confidence": "Ipoteză după numărul portului; serviciul nu a fost verificat."
+    },
+    {
+      "port": 80,
+      "state": "closed",
+      "evidence": "ECONNREFUSED",
+      "latency_ms": 1,
+      "service": "HTTP",
+      "confidence": "Ipoteză după numărul portului; serviciul nu a fost verificat."
+    },
+    {
+      "port": 110,
+      "state": "closed",
+      "evidence": "ECONNREFUSED",
+      "latency_ms": 1,
+      "service": "POP3",
+      "confidence": "Ipoteză după numărul portului; serviciul nu a fost verificat."
+    },
+    {
+      "port": 143,
+      "state": "closed",
+      "evidence": "ECONNREFUSED",
+      "latency_ms": 1,
+      "service": "IMAP",
+      "confidence": "Ipoteză după numărul portului; serviciul nu a fost verificat."
+    },
+    {
+      "port": 443,
+      "state": "closed",
+      "evidence": "ECONNREFUSED",
+      "latency_ms": 1,
+      "service": "HTTPS",
+      "confidence": "Ipoteză după numărul portului; serviciul nu a fost verificat."
+    },
+    {
+      "port": 445,
+      "state": "open",
+      "evidence": "TCP connect reușit",
+      "latency_ms": 1,
+      "service": "SMB",
+      "confidence": "Ipoteză după numărul portului; serviciul nu a fost verificat."
+    },
+    {
+      "port": 1433,
+      "state": "closed",
+      "evidence": "ECONNREFUSED",
+      "latency_ms": 1,
+      "service": "SQL Server",
+      "confidence": "Ipoteză după numărul portului; serviciul nu a fost verificat."
+    },
+    {
+      "port": 3306,
+      "state": "closed",
+      "evidence": "ECONNREFUSED",
+      "latency_ms": 1,
+      "service": "MySQL",
+      "confidence": "Ipoteză după numărul portului; serviciul nu a fost verificat."
+    },
+    {
+      "port": 3389,
+      "state": "closed",
+      "evidence": "ECONNREFUSED",
+      "latency_ms": 1,
+      "service": "RDP",
+      "confidence": "Ipoteză după numărul portului; serviciul nu a fost verificat."
+    },
+    {
+      "port": 5432,
+      "state": "closed",
+      "evidence": "ECONNREFUSED",
+      "latency_ms": 1,
+      "service": "PostgreSQL",
+      "confidence": "Ipoteză după numărul portului; serviciul nu a fost verificat."
+    },
+    {
+      "port": 6379,
+      "state": "closed",
+      "evidence": "ECONNREFUSED",
+      "latency_ms": 1,
+      "service": "Redis",
+      "confidence": "Ipoteză după numărul portului; serviciul nu a fost verificat."
+    },
+    {
+      "port": 8080,
+      "state": "closed",
+      "evidence": "ECONNREFUSED",
+      "latency_ms": 1,
+      "service": "HTTP alternativ",
+      "confidence": "Ipoteză după numărul portului; serviciul nu a fost verificat."
+    },
+    {
+      "port": 8787,
+      "state": "open",
+      "evidence": "TCP connect reușit",
+      "latency_ms": 1,
+      "service": "PortScope Lab",
+      "confidence": "Ipoteză după numărul portului; serviciul nu a fost verificat."
+    }
+  ],
+  "events": [
+    {
+      "at": "2026-11-23T21:09:58.922Z",
+      "role": "Planificator",
+      "message": "Țintă validată: 127.0.0.1. 16 porturi. TCP connect, secvențial, timeout 1000 ms."
+    },
+    {
+      "at": "2026-11-23T21:09:58.927Z",
+      "role": "Scanner TCP",
+      "message": "21/tcp: closed (1 ms)"
+    },
+    {
+      "at": "2026-11-23T21:09:59.030Z",
+      "role": "Scanner TCP",
+      "message": "22/tcp: closed (1 ms)"
+    },
+    {
+      "at": "2026-11-23T21:09:59.134Z",
+      "role": "Scanner TCP",
+      "message": "25/tcp: closed (1 ms)"
+    },
+    {
+      "at": "2026-11-23T21:09:59.238Z",
+      "role": "Scanner TCP",
+      "message": "53/tcp: closed (1 ms)"
+    },
+    {
+      "at": "2026-11-23T21:09:59.342Z",
+      "role": "Scanner TCP",
+      "message": "80/tcp: closed (1 ms)"
+    },
+    {
+      "at": "2026-11-23T21:09:59.448Z",
+      "role": "Scanner TCP",
+      "message": "110/tcp: closed (1 ms)"
+    },
+    {
+      "at": "2026-11-23T21:09:59.550Z",
+      "role": "Scanner TCP",
+      "message": "143/tcp: closed (1 ms)"
+    },
+    {
+      "at": "2026-11-23T21:09:59.655Z",
+      "role": "Scanner TCP",
+      "message": "443/tcp: closed (1 ms)"
+    },
+    {
+      "at": "2026-11-23T21:09:59.759Z",
+      "role": "Scanner TCP",
+      "message": "445/tcp: open (1 ms)"
+    },
+    {
+      "at": "2026-11-23T21:09:59.863Z",
+      "role": "Scanner TCP",
+      "message": "1433/tcp: closed (1 ms)"
+    },
+    {
+      "at": "2026-11-23T21:09:59.967Z",
+      "role": "Scanner TCP",
+      "message": "3306/tcp: closed (1 ms)"
+    },
+    {
+      "at": "2026-11-23T21:10:00.071Z",
+      "role": "Scanner TCP",
+      "message": "3389/tcp: closed (1 ms)"
+    },
+    {
+      "at": "2026-11-23T21:10:00.175Z",
+      "role": "Scanner TCP",
+      "message": "5432/tcp: closed (1 ms)"
+    },
+    {
+      "at": "2026-11-23T21:10:00.279Z",
+      "role": "Scanner TCP",
+      "message": "6379/tcp: closed (1 ms)"
+    },
+    {
+      "at": "2026-11-23T21:10:00.384Z",
+      "role": "Scanner TCP",
+      "message": "8080/tcp: closed (1 ms)"
+    },
+    {
+      "at": "2026-11-23T21:10:00.489Z",
+      "role": "Scanner TCP",
+      "message": "8787/tcp: open (1 ms)"
+    },
+    {
+      "at": "2026-11-23T21:10:00.592Z",
+      "role": "Analist servicii",
+      "message": "Corelare cu registrul local de porturi. Numele serviciilor sunt ipoteze."
+    },
+    {
+      "at": "2026-11-23T21:10:00.594Z",
+      "role": "Autor raport",
+      "message": "Pregătire raport: metodologie, dovezi, limite, jurnal și consum API."
+    },
+    {
+      "at": "2026-11-23T21:10:00.595Z",
+      "role": "Autor raport",
+      "message": "Raport final disponibil pentru descărcare."
+    }
+  ],
+  "ai_calls": [],
+  "analysis": "2 porturi deschise, 14 închise, 0 neconcludente. Nu s-au colectat bannere sau versiuni. Nu se poate stabili detecția de către firewall fără logurile acestuia.",
+  "plan": "",
+  "finished": "2026-11-23T21:10:00.596Z"
+}
