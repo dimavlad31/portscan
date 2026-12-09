@@ -43,6 +43,15 @@ test('versiunea declarată în inventar filtrează candidații pe interval',()=>
   assert.equal(patched.findings.length,0);
 });
 
+test('OpenSSH: sufixul pN contează (9.3p2 corectează CVE-2023-38408, regreSSHion rămâne)',()=>{
+  const open=[{port:22,state:'open',service:'SSH'}];
+  const ids=version=>correlate(open,[{type:'inventory',port:22,service:'OpenSSH',version}]).findings.map(f=>f.cve).sort();
+  assert.deepEqual(ids('9.3p2'),['CVE-2024-6387']);                   // 9.3p2 este versiunea corectată pentru 38408
+  assert.deepEqual(ids('9.3p1'),['CVE-2023-38408','CVE-2024-6387']);
+  assert.deepEqual(ids('8.4p1'),['CVE-2023-38408']);                  // sub regreSSHion
+  assert.deepEqual(ids('9.8p1'),[]);                                  // ambele corectate
+});
+
 test('referința la modulul Metasploit este doar text, nu o execuție',()=>{
   const {findings}=correlate([{port:445,state:'open',service:'SMB'}]);
   const eternalblue=findings.find(f=>f.cve==='CVE-2017-0144');

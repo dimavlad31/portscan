@@ -1,0 +1,27 @@
+# Mediu de test PortScope: servicii reale, cu versiuni vulnerabile și corectate, pentru demonstrație.
+# Toate porturile sunt legate EXCLUSIV la 127.0.0.1: nimic nu este expus în rețeaua locală.
+# Pornire:  docker compose -f lab/docker-compose.yml up -d --build
+# Oprire:   docker compose -f lab/docker-compose.yml down
+name: portscope-lab
+services:
+  web-vulnerabil:            # Apache 2.4.49: CVE-2021-41773 / CVE-2021-42013 (KEV)
+    image: httpd:2.4.49
+    ports: ["127.0.0.1:80:80"]
+    restart: unless-stopped
+  web-corectat:              # Apache 2.4.62: versiune corectată, martor fără CVE
+    image: httpd:2.4.62
+    ports: ["127.0.0.1:8080:80"]
+    restart: unless-stopped
+  ssh:                       # OpenSSH 9.3p2: în intervalul regreSSHion (CVE-2024-6387)
+    build: ./ssh
+    ports: ["127.0.0.1:22:22"]
+    restart: unless-stopped
+  redis:                     # Redis 6.0.16 fără parolă: bază de date expusă
+    image: redis:6.0.16
+    command: ["redis-server", "--protected-mode", "no"]
+    ports: ["127.0.0.1:6379:6379"]
+    restart: unless-stopped
+  ftp:                       # vsftpd actual: martor corectat (backdoor-ul 2.3.4 nu se aplică)
+    build: ./ftp
+    ports: ["127.0.0.1:21:21"]
+    restart: unless-stopped

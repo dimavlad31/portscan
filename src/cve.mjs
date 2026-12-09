@@ -5,9 +5,13 @@
 // msf_module este doar o referință publică spre o resursă cunoscută, neexecutată aici.
 // Baza este o selecție curată pentru mediul de master, nu un flux live NVD.
 
+// Sufixul „pN” din versiunile OpenSSH portabile devine o componentă în plus: 9.3p2 → [9,3,2],
+// ca 9.3p2 să fie distinsă de 9.3p1 (altfel ar fi citită ca 9.3 și ar ieși candidați falși).
 function pv(value) {
-  const match = String(value || '').match(/(\d+(?:\.\d+)*)/);
-  return match ? match[1].split('.').map(Number) : null;
+  const match = String(value || '').match(/(\d+(?:\.\d+)*)(?:p(\d+))?/);
+  if (!match) return null;
+  const parts = match[1].split('.').map(Number);
+  return match[2] ? [...parts, Number(match[2])] : parts;
 }
 function vcmp(a, b) {
   for (let i = 0; i < Math.max(a.length, b.length); i++) {
@@ -32,12 +36,12 @@ const KB = {
     cves: [
       { id: 'CVE-2024-6387', cvss: 8.1, severity: 'Înalt', kev: false, epss: 0.45,
         affects: 'OpenSSH 8.5p1–9.7p1 (regreSSHion)', fixed: '9.8p1',
-        vuln: v => inRange(v, '8.5', '9.8'),
+        vuln: v => inRange(v, '8.5p1', '9.8p1'),
         summary: 'Condiție de cursă în sshd; poate permite RCE neautentificat pe glibc/Linux.',
         msf_module: null, ref: 'https://nvd.nist.gov/vuln/detail/CVE-2024-6387' },
       { id: 'CVE-2023-38408', cvss: 9.8, severity: 'Critic', kev: false, epss: 0.30,
         affects: 'OpenSSH < 9.3p2 (ssh-agent, PKCS#11)', fixed: '9.3p2',
-        vuln: v => inRange(v, null, '9.4'),
+        vuln: v => inRange(v, null, '9.3p2'),
         summary: 'Încărcare nesigură de biblioteci prin agent forwarding; RCE în anumite condiții.',
         msf_module: null, ref: 'https://nvd.nist.gov/vuln/detail/CVE-2023-38408' },
     ],
