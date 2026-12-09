@@ -11,7 +11,7 @@ function render(j){
   $('findings').replaceChildren(...(j.review?.lines||[]).map(t=>el('p',t)));
   current=j;const running=j.status==='running',s=j.stats;
   $('start').disabled=running;$('cancel').hidden=!running;
-  for(const id of ['target','profile','ports','authorized','agent-count','concurrency','retries','engine'])$(id).disabled=running;
+  for(const id of ['target','profile','ports','agent-count','concurrency','retries','engine'])$(id).disabled=running;
   $('run-status').textContent=statuses[j.status]||j.status;
   $('metric-scanned').textContent=number(s.scanned);$('metric-open').textContent=number(s.open);
   $('metric-progress').textContent=`din ${number(j.ports_count)} porturi selectate`;
@@ -24,7 +24,8 @@ function render(j){
   const logs=$('logs');logs.replaceChildren();
   for(const event of j.events){const line=el('div','');line.append(el('span',new Date(event.at).toLocaleTimeString('ro-RO'),'log-time'),el('span',event.role+' · ','log-role'),document.createTextNode(event.message));logs.append(line);}
   logs.scrollTop=logs.scrollHeight;$('event-count').textContent=j.events.length+' evenimente';
-  $('result-subtitle').textContent=`${j.target} · ${j.engine==='syn'?'half-open SYN (nmap)':'TCP connect'} · ${new Date(j.started).toLocaleString('ro-RO')} · Închise: ${number(s.closed)} · Neconcludente: ${number(s.inconclusive)} · Reîncercate: ${number(s.retried)}`;
+  const engineLabel={connect:'TCP connect',syn:'half-open SYN (nmap)',xmas:'Xmas (nmap)',udp:'UDP (nmap)'}[j.engine]||'TCP connect';
+  $('result-subtitle').textContent=`${j.target} · ${engineLabel} · ${new Date(j.started).toLocaleString('ro-RO')} · Închise: ${number(s.closed)} · Neconcludente: ${number(s.inconclusive)} · Reîncercate: ${number(s.retried)}`;
   renderCVE(j.cve);
   $('analysis').hidden=!(j.analysis||j.analysis_ai||j.summary_ai);
   $('analysis').textContent=[j.analysis,(j.analysis_ai||j.summary_ai)&&'Textul AI necesită verificare. Tabelul conține probele măsurate; numele serviciilor rămân ipoteze.',j.analysis_ai&&'Analiză AI\n'+j.analysis_ai,j.summary_ai&&'Concluzii AI\n'+j.summary_ai].filter(Boolean).join('\n\n');
@@ -67,7 +68,7 @@ async function rows(){
   const data=await api(`/api/jobs/${id}/results?state=${filter}&page=${requestedPage}`);
   if(current?.id!==id||requestedPage!==page||filter!==$('result-filter').value)return;
   $('results').replaceChildren();
-  for(const r of data.results){const row=document.createElement('tr'),state=document.createElement('td');state.append(el('span',states[r.state]||r.state,'state '+r.state));const service=el('td',r.service);service.title=r.confidence;row.append(el('td',r.port+' / TCP'),state,service,el('td',r.evidence),el('td',r.latency_ms+' ms'));$('results').append(row);}
+  for(const r of data.results){const row=document.createElement('tr'),state=document.createElement('td');state.append(el('span',states[r.state]||r.state,'state '+r.state));const service=el('td',r.service);service.title=r.confidence;row.append(el('td',r.port+' / '+(r.protocol?r.protocol.toUpperCase():'TCP')),state,service,el('td',r.evidence),el('td',r.latency_ms+' ms'));$('results').append(row);}
   const pages=Math.max(1,Math.ceil(data.total/data.page_size));
   $('page-label').textContent=`Pagina ${page}/${pages} · ${number(data.total)} rezultate`;
   $('page-prev').disabled=page<=1;$('page-next').disabled=page>=pages;
@@ -94,15 +95,15 @@ $('result-filter').onchange=()=>{page=1;rows().catch(e=>$('form-error').textCont
 $('page-prev').onclick=()=>{if(page>1){page--;rows().catch(e=>$('form-error').textContent=e.message);}};
 $('page-next').onclick=()=>{page++;rows().catch(e=>$('form-error').textContent=e.message);};
 $('scan-form').onsubmit=async e=>{e.preventDefault();$('form-error').textContent='';$('start').disabled=true;clearTimeout(timer);generation++;
-  try{const j=await api('/api/jobs',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({target:$('target').value.trim(),ports:$('ports').value.trim(),authorized:$('authorized').checked,concurrency:Number($('concurrency').value),agent_count:Number($('agent-count').value),retries:Number($('retries').value),engine:$('engine').value})});await openJob(j.id);await history();}
+  try{const j=await api('/api/jobs',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({target:$('target').value.trim(),ports:$('ports').value.trim(),authorized:true,concurrency:Number($('concurrency').value),agent_count:Number($('agent-count').value),retries:Number($('retries').value),engine:$('engine').value})});await openJob(j.id);await history();}
   catch(error){$('form-error').textContent=error.message;$('start').disabled=false;}
 };
 $('cancel').onclick=async()=>{if(!current)return;try{await api(`/api/jobs/${current.id}/cancel`,{method:'POST'});}catch(e){$('form-error').textContent=e.message;}};
 async function init(){try{
   configuration=await api('/api/config');
-  const engineHints={connect:'TCP connect: integrat, fără privilegii. Deschide conexiuni complete.',syn:'Half-open SYN (nmap -sS): necesită Administrator. Discret față de aplicație, vizibil firewallului.',xmas:'Xmas (nmap -sX): NU funcționează pe ținte Windows (toate apar închise). Utilă pe Unix/Linux sau ca demonstrație a limitei.'};
+  const engineHints={connect:'TCP connect: integrat, fără privilegii. Deschide conexiuni complete.',syn:'Half-open SYN (nmap -sS): necesită Administrator. Discret față de aplicație, vizibil firewallului.',xmas:'Xmas (nmap -sX): NU funcționează pe ținte Windows (toate apar închise). Utilă pe Unix/Linux sau ca demonstrație a limitei.',udp:'UDP (nmap -sU): necesită Administrator. Lentă; multe porturi rămân open|filtered (neconcludent). Serviciile sunt numite de nmap.'};
   if(configuration.nmap){$('engine-hint').textContent='Motoare nmap disponibile prin '+configuration.nmap+'. Necesită Administrator.';}
-  else{for(const v of ['syn','xmas']){const opt=document.querySelector(`#engine option[value="${v}"]`);if(opt){opt.disabled=true;opt.textContent+=' — nmap neinstalat';}}$('engine-hint').textContent='TCP connect integrat. Motoarele nmap (SYN/Xmas) indisponibile: instalează nmap + Npcap.';}
+  else{for(const v of ['syn','xmas','udp']){const opt=document.querySelector(`#engine option[value="${v}"]`);if(opt){opt.disabled=true;opt.textContent+=' — nmap neinstalat';}}$('engine-hint').textContent='TCP connect integrat. Motoarele nmap (SYN/Xmas/UDP) indisponibile: instalează nmap + Npcap.';}
   $('engine').onchange=()=>{if(engineHints[$('engine').value])$('engine-hint').textContent=engineHints[$('engine').value];};
   $('runtime-status').textContent=configuration.ai_enabled?'Motor AI: '+configuration.provider+' / '+configuration.model:'Motor AI dezactivat. Pentru agenți locali, pornește start-local.ps1.';
   $('ai-mode').textContent=configuration.ai_enabled?'AI configurat · '+configuration.model:'Mod fără AI';

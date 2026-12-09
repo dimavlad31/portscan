@@ -10,7 +10,10 @@ const NMAP = process.env.NMAP_PATH || 'nmap';
 // Tipuri de scanare nmap expuse ca „motoare”. Toate sunt tehnici standard de scanare;
 // NU includem argumente de evaziune (decoys, fragmentare, spoofing, timing agresiv).
 // xmas/fin/null nu funcționează pe ținte Windows (RFC 793 neurmat → totul apare închis).
-export const NMAP_FLAGS = { syn: '-sS', xmas: '-sX', ack: '-sA' };
+// udp (-sU) scanează protocolul UDP; multe porturi rămân open|filtered (→ neconcludent).
+export const NMAP_FLAGS = { syn: '-sS', xmas: '-sX', ack: '-sA', udp: '-sU' };
+// Protocolul pe care nmap îl raportează în XML pentru fiecare motor (<port protocol="...">).
+const PROTOCOL = { udp: 'udp' };
 
 export function nmapAvailable(request = spawn) {
   return new Promise(resolve => {
@@ -47,12 +50,12 @@ function mapState(nmapState) {
   return 'inconclusive'; // filtered, open|filtered, closed|filtered, unfiltered
 }
 
-function row(port, nmapState, reason, serviceHint, svcName, engine, flag) {
+function row(port, nmapState, reason, serviceHint, svcName, engine, flag, protocol = 'tcp') {
   return {
-    port, state: mapState(nmapState),
+    port, protocol, state: mapState(nmapState),
     evidence: `nmap ${flag}: ${nmapState} (${reason})`, latency_ms: 0,
     service: serviceHint?.(port) || svcName || 'Necunoscut',
-    confidence: `Scanare nmap ${flag}. Numele serviciului este ipoteză după port, neconfirmat.`,
+    confidence: `Scanare nmap ${flag} (${protocol.toUpperCase()}). Numele serviciului este ipoteză după port, neconfirmat.`,
     engine, nmap_state: nmapState, nmap_reason: reason,
   };
 }
@@ -60,23 +63,24 @@ function row(port, nmapState, reason, serviceHint, svcName, engine, flag) {
 // (ex. "closed", count=9970). Extindem acel rezumat la porturile cerute dar nelistate,
 // ca să avem o stare pentru fiecare port, nu rezultate parțiale.
 function parse(xml, serviceHint, requested = [], engine = 'syn', flag = '-sS') {
+  const proto = PROTOCOL[engine] || 'tcp';
   const results = [], seen = new Set();
-  const portRe = /<port\s+protocol="tcp"\s+portid="(\d+)">(.*?)<\/port>/gs;
+  const portRe = new RegExp(`<port\\s+protocol="${proto}"\\s+portid="(\\d+)">(.*?)</port>`, 'gs');
   let m;
   while ((m = portRe.exec(xml))) {
     const port = Number(m[1]), inner = m[2];
     const st = /<state\s+state="([^"]+)"(?:\s+reason="([^"]+)")?/.exec(inner);
     if (!st) continue;
     const svc = /<service\s+name="([^"]+)"/.exec(inner);
-    results.push(row(port, st[1], st[2] || 'fără motiv', serviceHint, svc?.[1], engine, flag));
+    results.push(row(port, st[1], st[2] || 'fără motiv', serviceHint, svc?.[1], engine, flag, proto));
     seen.add(port);
   }
   const remaining = requested.filter(p => !seen.has(p));
   if (remaining.length) {
     const extra = [...xml.matchAll(/<extraports\s+state="([^"]+)"\s+count="(\d+)"/g)].map(e => ({ state: e[1], count: Number(e[2]) }));
     for (const port of remaining) {
-      if (extra.length === 1) results.push(row(port, extra[0].state, 'extraports', serviceHint, null, engine, flag));
-      else results.push(row(port, 'filtered', extra.length ? 'extraports mixte: ' + extra.map(e => `${e.state}×${e.count}`).join(', ') : 'neraportat de nmap', serviceHint, null, engine, flag));
+      if (extra.length === 1) results.push(row(port, extra[0].state, 'extraports', serviceHint, null, engine, flag, proto));
+      else results.push(row(port, 'filtered', extra.length ? 'extraports mixte: ' + extra.map(e => `${e.state}×${e.count}`).join(', ') : 'neraportat de nmap', serviceHint, null, engine, flag, proto));
     }
   }
   return results;

@@ -59,11 +59,28 @@ test('nmapScan folosește flagul corect per motor și îl notează în dovadă',
   const seen={};
   const rec=flag=>(cmd,args)=>{seen[flag]=args;const ch=new EventEmitter();ch.stdout=new EventEmitter();ch.stderr=new EventEmitter();ch.kill=()=>{};
     queueMicrotask(()=>{ch.stdout.emit('data',Buffer.from(XML));ch.emit('close',0);});return ch;};
-  for(const engine of ['syn','xmas','ack']){
+  for(const engine of ['syn','xmas','ack','udp']){
     const r=await nmapScan({engine,target:'127.0.0.1',ports:[22,23,80],request:rec(NMAP_FLAGS[engine])});
     assert.ok(seen[NMAP_FLAGS[engine]].includes(NMAP_FLAGS[engine])); // flagul apare în argumentele nmap
     assert.ok(r.every(x=>x.engine===engine&&x.evidence.includes('nmap '+NMAP_FLAGS[engine])));
   }
+});
+
+test('UDP: parsează porturile protocol="udp", open|filtered → neconcludent, marchează protocolul',async()=>{
+  const xml=`<?xml version="1.0"?><nmaprun><host><ports>
+<port protocol="udp" portid="53"><state state="open" reason="udp-response"/><service name="domain"/></port>
+<port protocol="udp" portid="161"><state state="open|filtered" reason="no-response"/><service name="snmp"/></port>
+<port protocol="udp" portid="162"><state state="closed" reason="port-unreach"/></port>
+<port protocol="tcp" portid="80"><state state="open" reason="syn-ack"/><service name="http"/></port>
+</ports></host></nmaprun>`;
+  const r=await nmapScan({engine:'udp',target:'127.0.0.1',ports:[53,161,162],request:fakeNmap(xml)});
+  assert.equal(r.length,3); // numai porturile udp, nu și cel tcp care s-ar fi strecurat în XML
+  const byPort=Object.fromEntries(r.map(x=>[x.port,x]));
+  assert.equal(byPort[53].state,'open');assert.equal(byPort[53].protocol,'udp');assert.equal(byPort[53].service,'domain');
+  assert.equal(byPort[161].state,'inconclusive');assert.equal(byPort[161].nmap_state,'open|filtered');
+  assert.equal(byPort[162].state,'closed');
+  assert.ok(r.every(x=>x.protocol==='udp'&&/nmap -sU/.test(x.evidence)));
+  assert.equal(byPort[80],undefined); // portul tcp nu este cules de parserul udp
 });
 
 test('Xmas: open|filtered devine neconcludent, closed rămâne închis',async()=>{

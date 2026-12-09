@@ -24,7 +24,7 @@ Serverul ascultă exclusiv pe localhost. Refuză adrese publice, hostnames, port
 
 ## Scanare TCP completă în paralel
 
-În pagină, profilul **Toate porturile TCP** selectează porturile **1–65535** (portul 0 este rezervat și nu se scanează). Alege 1, 2, 4 sau 8 agenți pentru loturi mari și plafonul global de 8, 16 sau 32 conexiuni simultane. Implicit: 4 agenți și maximum 32 conexiuni în total. Se folosește TCP connect activ, timeout 1 secundă, fără pauza artificială de 100 ms din prima versiune. UDP nu este inclus.
+În pagină, profilul **Toate porturile TCP** selectează porturile **1–65535** (portul 0 este rezervat și nu se scanează). Alege 1, 2, 4 sau 8 agenți pentru loturi mari și plafonul global de 8, 16 sau 32 conexiuni simultane. Implicit: 4 agenți și maximum 32 conexiuni în total. Se folosește TCP connect activ, timeout 1 secundă, fără pauza artificială de 100 ms din prima versiune. Pentru UDP există un motor separat (`nmap -sU`), descris mai jos.
 
 Loturile mari se împart echilibrat și fără suprapuneri. Fiecare agent are maximum `floor(plafon / număr_ramuri)` conexiuni, astfel încât suma rămâne sub plafon. Agenții sunt programați prin `Promise.all`; uneltele TCP lucrează în paralel, iar inferențele pe GPU sunt programate independent de Ollama. Mai mulți agenți nu garantează inferență paralelă sau un timp mai bun; viteza depinde în principal de conexiunile simultane, timeouturi și țintă. Interfața și raportul arată vârful măsurat de conexiuni.
 
@@ -44,16 +44,18 @@ Dacă importați inventar cu versiuni (secțiunea „Ce susțin probele?”), co
 
 Această etapă este **doar lookup**. Aplicația nu rulează niciun modul Metasploit și nu confirmă exploatabilitatea: referințele la module sunt resurse publice pentru verificare manuală separată, pe sisteme autorizate. Un candidat CVE este o ipoteză care necesită confirmarea serviciului și a versiunii, nu o vulnerabilitate dovedită. Validarea activă (de exemplu cu Metasploit) rămâne un pas manual, în afara buclei agenților, și nu este automatizată aici — automatizarea exploatării depășește scopul acestui instrument academic.
 
-## Motoare de scanare: TCP connect și half-open SYN
+## Motoare de scanare: TCP connect, half-open SYN și UDP
 
 În pagină poți alege metoda de scanare:
 
 - **TCP connect** (implicit): integrat în Node, fără privilegii. Deschide o conexiune completă (`connect()`). Pe el se aplică reîncercările de mai sus.
 - **Half-open SYN** (`nmap -sS`): trimite SYN și, la SYN/ACK, răspunde cu RST fără a finaliza handshake-ul. Node nu poate trimite pachete SYN brute (pe Windows trimiterea de TCP brut e blocată din XP SP2), așa că PortScope folosește **nmap** ca motor de pachete (prin Npcap) și parsează XML-ul în același pipeline: aceleași stări, aceeași corelare CVE, același raport.
+- **Xmas** (`nmap -sX`): tot prin nmap; util pe ținte Unix/Linux. Pe Windows toate porturile apar închise (RFC 793 neurmat), fapt notat în jurnal.
+- **UDP** (`nmap -sU`): scanează protocolul **UDP**, nu TCP. Tot prin nmap/Npcap, în același pipeline. UDP nu are handshake: un port deschis răspunde rar, iar lipsa răspunsului nu distinge un serviciu tăcut de un port filtrat, deci nmap raportează frecvent `open|filtered`, mapat la **neconcludent** (starea exactă rămâne în dovadă). Scanarea e lentă fiindcă nmap limitează ritmul UDP. Spre deosebire de TCP, numele serviciilor provin **din nmap**, nu din registrul local de porturi (care este TCP), tocmai ca să nu etichetăm greșit un port UDP și să producem candidați CVE falși; coloana afișează acum protocolul real (`PORT / UDP`). Corelarea CVE offline vizează familii TCP, deci porturile UDP deschise produc de regulă zero candidați.
 
-Cerințe pentru SYN: **nmap + Npcap** instalate și, de regulă, rulare ca **Administrator**. Dacă nmap lipsește, opțiunea e dezactivată în pagină. Fiecare agent (1/2/4/8) primește un lot disjunct și pornește un `nmap -sS` propriu, în paralel; nmap gestionează ritmul și retransmisiile (`--max-retries`). Starea `filtered` raportată de nmap apare ca neconcludent, cu starea exactă păstrată în dovadă.
+Cerințe pentru SYN/Xmas/UDP: **nmap + Npcap** instalate și, de regulă, rulare ca **Administrator**. Dacă nmap lipsește, opțiunile sunt dezactivate în pagină. Fiecare agent (1/2/4/8) primește un lot disjunct și pornește un `nmap` propriu, în paralel; nmap gestionează ritmul și retransmisiile (`--max-retries`). Starea `filtered` (sau `open|filtered`) raportată de nmap apare ca neconcludent, cu starea exactă păstrată în dovadă.
 
-Comanda folosită este `nmap -sS -n -Pn --max-retries N -p <porturi> <țintă>`, pe o țintă deja validată (privată/loopback, din allowlist). **Nu** se folosesc argumente de evaziune (fără `-D` decoys, `-f` fragmentare, `--spoof-mac`, `-T0`): scopul e scanarea half-open și compararea metodelor, nu eludarea detecției. Pentru teză, diferența `connect` vs `syn` se măsoară cel mai bine corelând cu logurile firewall/IDS.
+Comanda folosită este `nmap <-sS|-sX|-sU> -n -Pn --max-retries N -p <porturi> <țintă>`, pe o țintă deja validată (privată/loopback, din allowlist). **Nu** se folosesc argumente de evaziune (fără `-D` decoys, `-f` fragmentare, `--spoof-mac`, `-T0`): scopul e compararea metodelor, nu eludarea detecției. Pentru teză, diferența `connect` vs `syn` vs `udp` se măsoară cel mai bine corelând cu logurile firewall/IDS.
 
 ## Perimetru întărit
 
@@ -82,7 +84,7 @@ Nu este necesară cheie OpenAI. Furnizorul `ollama` nu apelează OpenAI chiar da
 
 Pentru selecții de maximum 32 porturi se păstrează ramurile **Agent Web**, **Agent infrastructură**, **Agent date & alte servicii**, fiecare cu unealta `scan_tcp_ports` și maximum 4 runde. Pentru selecții mai mari, **Agent TCP 1…8** primește un lot fix și poate apela numai `scan_assigned_ports({})`, o singură dată, în maximum 3 runde. Nu trimitem modelului o listă cu zeci de mii de porturi și nu facem un apel AI per port. Fiecare conversație este separată și primește un sumar limitat la 32 exemple de porturi deschise, plus totaluri și numărul probelor omise din sumar. Modelul nu are shell și nu poate modifica ținta, lotul, timeoutul sau concurența. Textul modelului nu devine probă de rețea.
 
-Metoda de scanare se alege din interfață și schimbă ce execută unealta agentului, nu comportamentul modelului. Cu **TCP connect**, unealta deschide conexiuni complete (per-port). Cu **half-open SYN**, fiecare agent folosește `scan_assigned_ports({})` → backendul rulează `nmap -sS` pe lotul fix al agentului; agentul doar autorizează execuția prin tool calling, iar validatorul tot refuză orice argument sau a doua execuție. Flagurile nmap sunt fixe (`-sS -n -Pn --max-retries N`), fără evaziune, iar ținta și lotul rămân în backend. În modul fără AI, SYN rulează determinist (un `nmap -sS` per lot), fără buclă de agent.
+Metoda de scanare se alege din interfață și schimbă ce execută unealta agentului, nu comportamentul modelului. Cu **TCP connect**, unealta deschide conexiuni complete (per-port). Cu un motor **nmap** (SYN/Xmas/UDP), fiecare agent folosește `scan_assigned_ports({})` → backendul rulează `nmap` pe lotul fix al agentului; agentul doar autorizează execuția prin tool calling, iar validatorul tot refuză orice argument sau a doua execuție. Flagurile nmap sunt fixe (`<-sS|-sX|-sU> -n -Pn --max-retries N`), fără evaziune, iar ținta și lotul rămân în backend. În modul fără AI, nmap rulează determinist (un proces per lot), fără buclă de agent.
 
 Ramurile sunt programate în paralel cu plafon comun de conexiuni. Planificatorul, analistul și autorul raportului folosesc tot Ollama. Se păstrează rolul agentului pentru fiecare observație și jurnalul cererilor de unelte. Dacă agentul nu scanează tot ce i s-a alocat, raportul este marcat **parțial**, cu acoperirea explicită.
 

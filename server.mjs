@@ -113,7 +113,7 @@ export const server = http.createServer(async(req,res)=>{
   if(req.method==='POST' && req.headers.origin && ![origin,`http://localhost:${port}`].includes(req.headers.origin)) return json(res,403,{error:'Origine nepermisă.'});
   const url = new URL(req.url,origin);
   try {
-    if(req.method==='GET' && url.pathname==='/api/config') {const config=aiConfig();nmapInfo??=await nmapAvailable();return json(res,200,{allowed_targets:allowed,ai_enabled:config.enabled,provider:config.provider,model:config.model,max_ports:65535,max_concurrency:32,agent_counts:[1,2,4,8],retry_options:[0,1,2],engines:['connect','syn','xmas'],nmap:nmapInfo});}
+    if(req.method==='GET' && url.pathname==='/api/config') {const config=aiConfig();nmapInfo??=await nmapAvailable();return json(res,200,{allowed_targets:allowed,ai_enabled:config.enabled,provider:config.provider,model:config.model,max_ports:65535,max_concurrency:32,agent_counts:[1,2,4,8],retry_options:[0,1,2],engines:['connect','syn','xmas','udp'],nmap:nmapInfo});}
     if(req.method==='GET' && url.pathname==='/api/ai/status') {
       const config=aiConfig();
       if(config.provider!=='ollama')return json(res,200,{...config,ready:config.provider==='openai'?!!process.env.OPENAI_API_KEY:false});
@@ -122,15 +122,15 @@ export const server = http.createServer(async(req,res)=>{
     if(req.method==='GET' && url.pathname==='/api/jobs') return json(res,200,[...jobs.values()].sort((a,b)=>b.started.localeCompare(a.started)).map(j=>({id:j.id,target:j.target,status:j.status,started:j.started,finished:j.finished,ports_count:j.ports.length,stats:stats(j)})));
     if(req.method==='POST' && url.pathname==='/api/jobs') {
       if(active)return json(res,409,{error:'Există deja o execuție activă.'});
-      const data=await body(req); if(data.authorized!==true)throw new Error('Confirmă că ai autorizare pentru țintă.');
+      const data=await body(req); if(data.authorized !==true)throw new Error('Confirmă că ai autorizare pentru țintă.');
       const target=validateTarget(data.target); const ports=parsePorts(data.ports);
       const concurrency=data.concurrency ?? 32,agent_count=data.agent_count ?? 4,retries=data.retries ?? 1;
       if(![8,16,32].includes(concurrency))throw new Error('Concurența permisă: 8, 16 sau 32.');
       if(![1,2,4,8].includes(agent_count))throw new Error('Numărul de agenți permis: 1, 2, 4 sau 8.');
       if(![0,1,2].includes(retries))throw new Error('Reîncercările permise pe porturi neconcludente: 0, 1 sau 2.');
       const engine=data.engine ?? 'connect';
-      if(!['connect','syn','xmas'].includes(engine))throw new Error('Motorul permis: connect, syn sau xmas.');
-      if(engine!=='connect'&&!(nmapInfo??=await nmapAvailable()))throw new Error('Motoarele nmap (SYN/Xmas) necesită nmap (cu Npcap) instalat și, de regulă, drepturi de Administrator.');
+      if(!['connect','syn','xmas','udp'].includes(engine))throw new Error('Motorul permis: connect, syn, xmas sau udp.');
+      if(engine!=='connect'&&!(nmapInfo??=await nmapAvailable()))throw new Error('Motoarele nmap (SYN/Xmas/UDP) necesită nmap (cu Npcap) instalat și, de regulă, drepturi de Administrator.');
       const config=aiConfig();
       if(config.provider==='openai'&&!process.env.OPENAI_API_KEY)throw new Error('OPENAI_API_KEY nu este configurată.');
       const j={id:randomUUID(),target,ports,concurrency,agent_count,retries,engine,stats:{scanned:0,open:0,closed:0,inconclusive:0,retried:0},ai_enabled:config.enabled,provider:config.provider,model:config.model,started:new Date().toISOString(),status:'running',phase:0,results:[],events:[],...(config.provider==='ollama'?{}:{ai_calls:[]}),analysis:'',plan:'',cve:null};

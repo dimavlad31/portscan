@@ -40,10 +40,14 @@ export async function runJob(j,{probe,save,log,ai,controller,serviceHint}) {
     log(j,'Planificator',`Țintă validată: ${j.target}. ${describePorts(j.ports)}. `+(NMAP_FLAGS[j.engine]?`Motor nmap ${NMAP_FLAGS[j.engine]}; nmap gestionează ritmul și retransmisiile.`:`TCP connect activ, maximum ${j.concurrency} conexiuni simultane, timeout 1000 ms.`));
     if(j.ai_enabled){try{j.plan=await ai(j,'Planificator',{target:j.target,allocation:describePorts(j.ports),count:j.ports.length,agents:j.agent_count,max_connections:j.concurrency,method:'Plan fix: scanare TCP connect activă, loturi disjuncte în paralel. Numele serviciilor nu se confirmă. Explică limitele.'},signal);}catch(e){if(signal.aborted)throw e;log(j,'Planificator',e.message+'; continuăm cu alocarea fixă.');}}
     j.phase=1;save(j);
-    const nmapEngine=['syn','xmas','ack'].includes(j.engine); // altfel → connect (implicit)
+    const nmapEngine=['syn','xmas','ack','udp'].includes(j.engine); // altfel → connect (implicit)
     const flag=NMAP_FLAGS[j.engine]||'';
-    const engLabel={syn:'SYN',xmas:'XMAS',ack:'ACK'}[j.engine]||'nmap';
+    const engLabel={syn:'SYN',xmas:'XMAS',ack:'ACK',udp:'UDP'}[j.engine]||'nmap';
+    // Registrul local de porturi este TCP; nu-l aplicăm la UDP ca să nu etichetăm greșit serviciile
+    // (și, prin corelarea CVE, să producem candidați TCP falși). nmap oferă numele de serviciu UDP.
+    const nmapServiceHint=j.engine==='udp'?undefined:serviceHint;
     if(j.engine==='xmas')log(j,'Sistem','Atenție: scanarea Xmas (-sX) nu funcționează pe ținte Windows (RFC 793 neurmat → toate porturile apar închise). Utilă pe ținte Unix/Linux sau pentru a demonstra această limită.');
+    if(j.engine==='udp')log(j,'Sistem','Atenție: scanarea UDP (-sU) este lentă (nmap limitează ritmul) și multe porturi rămân open|filtered (neconcludent): fără răspuns nu distinge un serviciu tăcut de un port filtrat. Numele serviciilor provin din nmap, nu din registrul TCP.');
     if(j.provider==='ollama'){
       // Agenții decid prin tool calling. Unealta rulează connect (per-port) sau nmap (pe lot), după engine.
       const branches=(nmapEngine||j.ports.length>32)?balancedPartitions(j.ports,j.agent_count):partitionPorts(j.ports);
@@ -60,7 +64,7 @@ export async function runJob(j,{probe,save,log,ai,controller,serviceHint}) {
           let result;
           if(nmapEngine){
             // Unealta agentului execută nmap pe lotul fix; agentul doar o autorizează.
-            const batchScan=async lot=>{const results=await nmapScan({engine:j.engine,target:j.target,ports:lot,signal,maxRetries:j.retries,serviceHint});for(const r of results)observe(r,record);return results;};
+            const batchScan=async lot=>{const results=await nmapScan({engine:j.engine,target:j.target,ports:lot,signal,maxRetries:j.retries,serviceHint:nmapServiceHint});for(const r of results)observe(r,record);return results;};
             result=await runBatchScanAgent({role:record.role,ports:branch.ports,target:j.target,model:j.model,signal,onEvent:message=>log(j,record.role,message),batchScan});
           }else{
             const execute=branch.ports.length>32?runBatchScanAgent:runScanAgent;
@@ -82,7 +86,7 @@ export async function runJob(j,{probe,save,log,ai,controller,serviceHint}) {
         const record=j.branches[index];record.status='running';
         log(j,record.role,`Lot alocat: ${describePorts(branch.ports)}. nmap ${flag}.`);
         try{
-          const results=await nmapScan({engine:j.engine,target:j.target,ports:branch.ports,signal,maxRetries:j.retries,serviceHint});
+          const results=await nmapScan({engine:j.engine,target:j.target,ports:branch.ports,signal,maxRetries:j.retries,serviceHint:nmapServiceHint});
           for(const r of results)observe(r,record);
           record.unscanned_count=branch.ports.length-record.scanned;
           record.status=record.unscanned_count?'partial':'completed';
