@@ -11,7 +11,7 @@ function render(j){
   $('findings').replaceChildren(...(j.review?.lines||[]).map(t=>el('p',t)));
   current=j;const running=j.status==='running',s=j.stats;
   $('start').disabled=running;$('cancel').hidden=!running;
-  for(const id of ['target','profile','ports','agent-count','concurrency','retries','engine'])$(id).disabled=running;
+  for(const id of ['target','profile','ports','agent-count','concurrency','retries','engine','banners','cve-online'])$(id).disabled=running;
   $('run-status').textContent=statuses[j.status]||j.status;
   $('metric-scanned').textContent=number(s.scanned);$('metric-open').textContent=number(s.open);
   $('metric-progress').textContent=`din ${number(j.ports_count)} porturi selectate`;
@@ -43,7 +43,7 @@ function renderCVE(cve){
   panel.hidden=false;panel.replaceChildren();
   const s=cve.summary;
   panel.append(el('h3','Vulnerabilități candidate (de verificat)'));
-  panel.append(el('p',`${s.candidates} candidați pentru ${s.ports_with_cve} din ${s.ports_open} porturi deschise · ${s.kev} în catalogul KEV · ${s.critical} critice. Corelare offline din baza de cunoștințe; fără exploatare. Confirmă serviciul și versiunea înainte de concluzii.`,'muted'));
+  panel.append(el('p',`${s.candidates} candidați pentru ${s.ports_with_cve} din ${s.ports_open} porturi deschise · ${s.kev} în catalogul KEV · ${s.critical} critice. ${!s.online?'Corelare offline din baza de cunoștințe':s.online===s.candidates?'Toți din NVD live (potrivire pe versiune, EPSS actual)':`${s.online} din NVD live (potrivire pe versiune, EPSS actual), restul din baza offline`}; fără exploatare. Confirmă serviciul și versiunea înainte de concluzii.`,'muted'));
   const byPort=new Map();
   for(const f of cve.findings){if(!byPort.has(f.port))byPort.set(f.port,[]);byPort.get(f.port).push(f);}
   for(const [port,list] of byPort){
@@ -54,7 +54,7 @@ function renderCVE(cve){
       const head=el('div','','cve-head');
       head.append(el('span',f.cve,'cve-id'),el('span',`CVSS ${f.cvss}`,'cve-tag '+(f.severity==='Critic'?'crit':f.severity==='Înalt'?'high':'med')));
       if(f.kev)head.append(el('span','KEV','cve-tag kev'));
-      head.append(el('span',`EPSS ${(f.epss*100).toFixed(0)}%`,'cve-tag'));
+      if(f.epss!=null)head.append(el('span',`EPSS ${(f.epss*100).toFixed(f.epss<0.1?1:0)}%`,'cve-tag'));if(f.online)head.append(el('span','NVD live','cve-tag'));
       row.append(head,el('div',f.summary,'cve-sum'),el('div',`${f.affects} · fix: ${f.fixed} · ${f.match}`,'muted'));
       if(f.msf_module)row.append(el('div','Referință modul Metasploit (public, neexecutat de aplicație): '+f.msf_module,'cve-msf'));
       group.append(row);
@@ -68,7 +68,7 @@ async function rows(){
   const data=await api(`/api/jobs/${id}/results?state=${filter}&page=${requestedPage}`);
   if(current?.id!==id||requestedPage!==page||filter!==$('result-filter').value)return;
   $('results').replaceChildren();
-  for(const r of data.results){const row=document.createElement('tr'),state=document.createElement('td');state.append(el('span',states[r.state]||r.state,'state '+r.state));const service=el('td',r.service);service.title=r.confidence;row.append(el('td',r.port+' / '+(r.protocol?r.protocol.toUpperCase():'TCP')),state,service,el('td',r.evidence),el('td',r.latency_ms+' ms'));$('results').append(row);}
+  for(const r of data.results){const row=document.createElement('tr'),state=document.createElement('td');state.append(el('span',states[r.state]||r.state,'state '+r.state));const service=el('td',r.service,r.service_verified?'service-verified':'');service.title=r.confidence;if(r.banner){const b=el('code',r.banner.split('\n')[0].slice(0,120),'banner');b.title=r.banner;service.append(document.createElement('br'),b);}row.append(el('td',r.port+' / '+(r.protocol?r.protocol.toUpperCase():'TCP')),state,service,el('td',r.evidence),el('td',r.latency_ms+' ms'));$('results').append(row);}
   const pages=Math.max(1,Math.ceil(data.total/data.page_size));
   $('page-label').textContent=`Pagina ${page}/${pages} · ${number(data.total)} rezultate`;
   $('page-prev').disabled=page<=1;$('page-next').disabled=page>=pages;
@@ -95,7 +95,7 @@ $('result-filter').onchange=()=>{page=1;rows().catch(e=>$('form-error').textCont
 $('page-prev').onclick=()=>{if(page>1){page--;rows().catch(e=>$('form-error').textContent=e.message);}};
 $('page-next').onclick=()=>{page++;rows().catch(e=>$('form-error').textContent=e.message);};
 $('scan-form').onsubmit=async e=>{e.preventDefault();$('form-error').textContent='';$('start').disabled=true;clearTimeout(timer);generation++;
-  try{const j=await api('/api/jobs',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({target:$('target').value.trim(),ports:$('ports').value.trim(),authorized:true,concurrency:Number($('concurrency').value),agent_count:Number($('agent-count').value),retries:Number($('retries').value),engine:$('engine').value})});await openJob(j.id);await history();}
+  try{const j=await api('/api/jobs',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({target:$('target').value.trim(),ports:$('ports').value.trim(),authorized:true,concurrency:Number($('concurrency').value),agent_count:Number($('agent-count').value),retries:Number($('retries').value),engine:$('engine').value,banners:$('banners').value==='on',cve_online:$('cve-online').value==='on'})});await openJob(j.id);await history();}
   catch(error){$('form-error').textContent=error.message;$('start').disabled=false;}
 };
 $('cancel').onclick=async()=>{if(!current)return;try{await api(`/api/jobs/${current.id}/cancel`,{method:'POST'});}catch(e){$('form-error').textContent=e.message;}};

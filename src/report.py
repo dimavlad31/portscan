@@ -47,9 +47,9 @@ displayed=sorted(job['results'],key=lambda r:r['port'])
 if len(displayed)>256:
     displayed=[r for r in displayed if r['state']=='open'][:200]+[r for r in displayed if r['state']=='inconclusive'][:20]
     p(f"Raport sumarizat: tabelul include maximum 200 porturi deschise și 20 rezultate neconcludente ({len(displayed)} rânduri). Numărătorile de mai sus includ TOATE probele. Exportul JSON din aplicație păstrează fiecare rezultat, inclusiv porturile închise și rândurile omise.")
-rows=[[Paragraph(x,styles['BodyText']) for x in ['Port TCP','Stare','Serviciu presupus','Dovadă']]]
+rows=[[Paragraph(x,styles['BodyText']) for x in ['Port TCP','Stare','Serviciu','Dovadă / banner']]]
 for r in displayed:
-    rows.append([Paragraph(escape(str(x)),styles['BodyText']) for x in [r['port'],r['state'],r['service'],f"{r['evidence']} ({r['latency_ms']} ms)"]])
+    rows.append([Paragraph(escape(str(x)),styles['BodyText']) for x in [r['port'],r['state'],r['service']+(' (verificat din banner)' if r.get('service_verified') else ' (ipoteză după port)' if r['state']=='open' else ''),f"{r['evidence']} ({r['latency_ms']} ms)"+(f"\nBanner: {r['banner'][:160]}" if r.get('banner') else '')]])
 if len(rows)>1:
     table=Table(rows,colWidths=[58,84,142,223],repeatRows=1,hAlign='LEFT')
     table.setStyle(TableStyle([('BACKGROUND',(0,0),(-1,0),colors.HexColor('#dfe9f3')),('VALIGN',(0,0),(-1,-1),'TOP'),('BOTTOMPADDING',(0,0),(-1,-1),8),('TOPPADDING',(0,0),(-1,-1),8),('LINEBELOW',(0,0),(-1,-1),.4,colors.HexColor('#d6dce4'))]))
@@ -60,11 +60,11 @@ candidates = cve.get('findings', [])
 if candidates:
     p('Candidați CVE (de verificat)', 'Heading1')
     s = cve.get('summary', {})
-    p(f"Corelare offline: {s.get('candidates',0)} candidați pentru {s.get('ports_with_cve',0)} porturi deschise; {s.get('kev',0)} în catalogul KEV; {s.get('critical',0)} critice. Lookup după ipoteza de serviciu și, unde există, versiunea din inventarul importat. NU se confirmă vulnerabilitatea și NU se execută niciun modul Metasploit; referințele la module sunt doar publice, pentru verificare manuală separată.")
-    crows=[[Paragraph(x,styles['BodyText']) for x in ['Port','CVE','CVSS','KEV','Produs','Potrivire / modul (referință)']]]
+    p(f"Corelare CVE: {s.get('candidates',0)} candidați pentru {s.get('ports_with_cve',0)} porturi deschise; {s.get('kev',0)} în catalogul KEV; {s.get('critical',0)} critice; {s.get('online',0)} din {s.get('candidates',0)} din NVD live (potrivire pe versiunea din banner sau inventar, EPSS actual de la FIRST), restul din baza offline. Spre NVD/FIRST au fost trimise doar identificatorul CPE al produsului și ID-urile CVE, nu adresa țintei. NU se confirmă vulnerabilitatea și NU se execută niciun modul Metasploit; referințele la module sunt doar publice, pentru verificare manuală separată.")
+    crows=[[Paragraph(x,styles['BodyText']) for x in ['Port','CVE','CVSS / EPSS','KEV','Produs','Potrivire / modul (referință)']]]
     for f in candidates:
         msf = (' | msf: '+f['msf_module']) if f.get('msf_module') else ''
-        crows.append([Paragraph(escape(str(x)),styles['BodyText']) for x in [f['port'],f['cve'],f['cvss'],'da' if f['kev'] else 'nu',f['product'],f['match']+msf]])
+        crows.append([Paragraph(escape(str(x)),styles['BodyText']) for x in [f['port'],f['cve'],f"{f['cvss']}"+(f" / {f['epss']*100:.1f}%" if f.get('epss') is not None else ''),'da' if f['kev'] else 'nu',f['product']+(' (NVD live)' if f.get('online') else ''),f['match']+msf]])
     ctable=Table(crows,colWidths=[36,92,38,30,92,219],repeatRows=1,hAlign='LEFT')
     ctable.setStyle(TableStyle([('BACKGROUND',(0,0),(-1,0),colors.HexColor('#dfe9f3')),('VALIGN',(0,0),(-1,-1),'TOP'),('BOTTOMPADDING',(0,0),(-1,-1),8),('TOPPADDING',(0,0),(-1,-1),8),('LINEBELOW',(0,0),(-1,-1),.4,colors.HexColor('#d6dce4'))]))
     story.append(ctable)

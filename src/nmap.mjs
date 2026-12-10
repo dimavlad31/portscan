@@ -4,8 +4,22 @@
 // țintă deja validată (privată/loopback, din allowlist) și parsăm XML-ul în formatul PortScope.
 // Fără argumente de evaziune (fără -D decoys, -f, --spoof-mac, -T0): doar -sS + porturile.
 import { spawn } from 'node:child_process';
+import { existsSync } from 'node:fs';
+import path from 'node:path';
 
-const NMAP = process.env.NMAP_PATH || 'nmap';
+// Ordinea: NMAP_PATH explicit, apoi locațiile standard ale installerului Windows
+// (installerul nu adaugă mereu nmap în PATH), apoi „nmap” din PATH.
+function locateNmap() {
+  if (process.env.NMAP_PATH) return process.env.NMAP_PATH;
+  if (process.platform === 'win32') {
+    for (const base of [process.env['ProgramFiles(x86)'], process.env.ProgramFiles]) {
+      const candidate = base && path.join(base, 'Nmap', 'nmap.exe');
+      if (candidate && existsSync(candidate)) return candidate;
+    }
+  }
+  return 'nmap';
+}
+const NMAP = locateNmap();
 
 // Tipuri de scanare nmap expuse ca „motoare”. Toate sunt tehnici standard de scanare;
 // NU includem argumente de evaziune (decoys, fragmentare, spoofing, timing agresiv).

@@ -7,13 +7,13 @@
 
 // Sufixul „pN” din versiunile OpenSSH portabile devine o componentă în plus: 9.3p2 → [9,3,2],
 // ca 9.3p2 să fie distinsă de 9.3p1 (altfel ar fi citită ca 9.3 și ar ieși candidați falși).
-function pv(value) {
+export function pv(value) {
   const match = String(value || '').match(/(\d+(?:\.\d+)*)(?:p(\d+))?/);
   if (!match) return null;
   const parts = match[1].split('.').map(Number);
   return match[2] ? [...parts, Number(match[2])] : parts;
 }
-function vcmp(a, b) {
+export function vcmp(a, b) {
   for (let i = 0; i < Math.max(a.length, b.length); i++) {
     const d = (a[i] || 0) - (b[i] || 0);
     if (d) return d < 0 ? -1 : 1;
@@ -131,35 +131,47 @@ export function serviceKey(service) {
 // correlate(openResults, attachments): produce candidați CVE pentru porturile DESCHISE.
 // Dacă inventarul importat declară o versiune pentru port, filtrăm pe intervalul vulnerabil;
 // altfel marcăm candidatul drept ipoteză care necesită confirmarea serviciului și versiunii.
-export function correlate(openResults = [], attachments = []) {
+// lookups: rezultatele lookupCves (NVD live). Când există unul pentru produsul și versiunea
+// portului, îl folosim în locul bazei offline; altfel revenim la baza offline.
+export function correlate(openResults = [], attachments = [], lookups = []) {
   const declared = new Map();
   for (const a of attachments) if (a?.type === 'inventory') declared.set(a.port, { service: a.service, version: a.version });
   const findings = [];
   for (const r of openResults) {
     if (r.state !== 'open') continue;
     const inv = declared.get(r.port);
-    const key = serviceKey(inv?.service || r.service);
+    const product = inv?.service || r.product, observed = inv?.version || r.version;
+    const live = product && observed && lookups.find(l => !l.error && l.product?.toLowerCase() === String(product).toLowerCase() && l.version === observed);
+    if (live) {
+      for (const f of live.findings) findings.push({ ...f, port: r.port, product: live.product, version: live.version, online: true,
+        source: `NVD live · ${inv ? 'versiune din inventar' : 'versiune din banner'}`,
+        match: `versiunea ${live.version} în intervalul afectat din NVD (${f.affects}); de confirmat` });
+      continue;
+    }
+    // Prioritate: inventarul declarat, apoi produsul identificat din banner, apoi ipoteza după port.
+    const key = serviceKey(inv?.service || r.product || r.service);
     if (!key) continue;
     const entry = KB[key];
-    const version = pv(inv?.version);
+    const declaredVersion = inv?.version || r.version || null;
+    const version = pv(declaredVersion);
     for (const c of entry.cves) {
       const decided = version ? c.vuln(version) : null;
       if (decided === false) continue; // versiune declarată în afara intervalului vulnerabil
       findings.push({
         port: r.port, product: entry.product,
-        source: inv ? 'inventar declarat' : 'ipoteză după numărul portului',
-        version: inv?.version || null,
+        source: inv ? 'inventar declarat' : r.service_verified ? (r.version ? 'banner observat' : 'banner observat, fără versiune') : 'ipoteză după numărul portului',
+        version: declaredVersion,
         cve: c.id, cvss: c.cvss, severity: c.severity, kev: c.kev, epss: c.epss,
         affects: c.affects, fixed: c.fixed, summary: c.summary,
         msf_module: c.msf_module, ref: c.ref,
-        match: decided === true ? 'versiune declarată în intervalul vulnerabil (de confirmat)'
-          : version ? 'versiune declarată; confirmă contextul'
+        match: decided === true ? `versiune ${inv ? 'declarată' : 'anunțată în banner'} în intervalul vulnerabil (de confirmat)`
+          : version ? `versiune ${inv ? 'declarată' : 'anunțată în banner'}; confirmă contextul`
           : 'posibil dacă serviciul și versiunea se confirmă',
       });
     }
   }
   // Prioritizare: KEV întâi, apoi CVSS, apoi EPSS.
-  findings.sort((a, b) => Number(b.kev) - Number(a.kev) || b.cvss - a.cvss || b.epss - a.epss);
+  findings.sort((a, b) => Number(b.kev) - Number(a.kev) || b.cvss - a.cvss || (b.epss ?? 0) - (a.epss ?? 0));
   const top = findings.slice(0, 100);
   const summary = {
     ports_open: openResults.filter(r => r.state === 'open').length,
@@ -167,6 +179,7 @@ export function correlate(openResults = [], attachments = []) {
     candidates: findings.length,
     kev: top.filter(f => f.kev).length,
     critical: top.filter(f => f.severity === 'Critic').length,
+    online: findings.filter(f => f.online).length, // din toți candidații, nu doar din primii 100
   };
   return { summary, findings: top, truncated: findings.length - top.length };
 }

@@ -1,10 +1,75 @@
-import {checkLocalModel,partitionPorts,runScanAgent,runBatchScanAgent} from './local-agents.mjs';
+import {checkLocalModel,partitionPorts,runScanAgent,runBatchScanAgent,runCveAgent} from './local-agents.mjs';
+import {cpeFor} from './cve-online.mjs';
+import {pv} from './cve.mjs';
 import {balancedPartitions,describePorts,scanPool,summarizeResults} from './scanning.mjs';
 import {correlate} from './cve.mjs';
 import {nmapScan,NMAP_FLAGS} from './nmap.mjs';
 import {setMaxListeners} from 'node:events';
+import {enrich} from './banner.mjs';
 
-export async function runJob(j,{probe,save,log,ai,controller,serviceHint}) {
+export const BANNER_LIMIT=256;
+// Faza de banner grabbing: câte o conexiune completă pe fiecare port TCP deschis, cel mult 8 simultan.
+// Lipsește dacă job-ul a dezactivat-o, dacă motorul e UDP sau dacă nu s-a injectat funcția `grab`.
+async function grabBanners(j,{grab,log,save,signal}){
+  if(!grab||j.banners===false||j.engine==='udp')return;
+  const open=j.results.map((r,i)=>[r,i]).filter(([r])=>r.state==='open'&&(r.protocol||'tcp')==='tcp');
+  if(!open.length)return;
+  const todo=open.slice(0,BANNER_LIMIT);
+  log(j,'Analist servicii',`Banner grabbing pe ${todo.length} porturi TCP deschise (conexiune completă, ascultare pasivă, apoi o singură cerere HEAD / INFO; TLS dacă e nevoie).`+(open.length>todo.length?` ${open.length-todo.length} porturi peste limita de ${BANNER_LIMIT} rămân neinterogate.`:'')+(['syn','xmas'].includes(j.engine)?' Atenție: această fază deschide conexiuni TCP complete, vizibile pentru aplicație, spre deosebire de scanarea half-open.':''));
+  let cursor=0,identified=0,received=0;
+  await Promise.all(Array.from({length:Math.min(8,todo.length)},async()=>{
+    while(cursor<todo.length&&!signal.aborted){
+      const [r,i]=todo[cursor++];
+      try{
+        const g=await grab(j.target,r.port,signal);
+        j.results[i]=enrich(r,g);
+        if(g.banner)received++;if(j.results[i].service_verified)identified++;
+      }catch(e){if(signal.aborted)return;j.results[i]={...r,banner:null,banner_error:e.message};}
+    }
+  }));
+  j.stats.banners_received=received;j.stats.banners_identified=identified;
+  log(j,'Analist servicii',`Bannere primite: ${received}/${todo.length}; servicii identificate: ${identified}.`);save(j);
+}
+
+// Căutare CVE online pentru serviciile cu produs și versiune cunoscute (banner sau inventar).
+// Cu Ollama, decide un agent prin tool calling ce caută; serviciile pe care le sare sunt
+// completate de backend, ca raportul să nu depindă de cât de harnic e modelul.
+async function onlineCves(j,{lookupCves,log,save,signal}){
+  if(!lookupCves||j.cve_online===false)return;
+  const declared=new Map((j.attachments||[]).filter(a=>a?.type==='inventory').map(a=>[a.port,a]));
+  const groups=new Map(),skipped=[];
+  for(const r of j.results){
+    if(r.state!=='open'||(r.protocol||'tcp')!=='tcp')continue;
+    const inv=declared.get(r.port);const product=inv?.service||r.product,version=inv?.version||r.version;
+    if(!product||!pv(version)){if(r.service_verified)skipped.push(`${r.port} (${r.service}: fără versiune)`);continue;}
+    if(!cpeFor(product)){skipped.push(`${r.port} (${product}: fără corespondență CPE)`);continue;}
+    const key=product+'|'+version;if(!groups.has(key))groups.set(key,{product,version,ports:[]});groups.get(key).ports.push(r.port);
+  }
+  if(skipped.length)log(j,'Agent CVE',`Fără căutare online pentru: ${skipped.slice(0,10).join(', ')}${skipped.length>10?' …':''}. Rămâne corelarea offline.`);
+  const services=[...groups.values()];
+  if(!services.length){log(j,'Agent CVE','Niciun serviciu cu produs și versiune cunoscute; căutarea online este omisă.');return;}
+  log(j,'Agent CVE',`Căutare CVE online pentru ${services.length} servicii (NVD API 2.0 + FIRST EPSS). Spre internet pleacă doar identificatorul CPE al produsului și ID-urile CVE, nu adresa țintei.`);
+  const lookups=[];
+  const lookup=async s=>{
+    let r;try{r=await lookupCves(s,signal);}catch(e){if(signal.aborted)throw e;r={product:s.product,version:s.version,findings:[],error:e.message};}
+    r.ports=s.ports;
+    log(j,'Agent CVE',r.error?`${s.product} ${s.version}: ${r.error}`:`${s.product} ${s.version}: ${r.findings.length} CVE-uri potrivite (${r.findings.filter(f=>f.kev).length} în KEV) · NVD ${r.stale?`din cache vechi (${r.fetched_at?.slice(0,10)}; rețea indisponibilă)`:r.cache?'din cache':'live'}.`);
+    lookups.push(r);return r;
+  };
+  let remaining=services;
+  if(j.provider==='ollama'){
+    try{
+      const res=await runCveAgent({services,lookup,signal,model:j.model,onEvent:m=>log(j,'Agent CVE',m)});
+      j.cve_agent={decisions:res.decisions,skipped:res.skipped};
+      remaining=services.filter(s=>res.skipped.includes(`${s.product} ${s.version}`));
+      if(remaining.length)log(j,'Agent CVE',`Agentul nu a căutat ${remaining.length} servicii; backendul le completează automat.`);
+    }catch(e){if(signal.aborted)throw e;log(j,'Agent CVE','Agent oprit: '+e.message+'; căutare deterministă.');remaining=services.filter(s=>!lookups.some(l=>l.product===s.product&&l.version===s.version));}
+  }
+  for(const s of remaining){signal.throwIfAborted();await lookup(s);}
+  j.cve_lookups=lookups;save(j);
+}
+
+export async function runJob(j,{probe,save,log,ai,controller,serviceHint,grab,lookupCves}) {
   const signal=controller.signal;setMaxListeners(64,signal);
   let lastSave=Date.now();
   // Reîncercare pe rezultate neconcludente: a doua probă TCP connect cu timeout mai lung,
@@ -98,13 +163,16 @@ export async function runJob(j,{probe,save,log,ai,controller,serviceHint}) {
       await scanPool(j.ports,j.concurrency,signal,port=>perform(port));
     }
     signal.throwIfAborted();
-    j.phase=2;log(j,'Analist servicii','Corelare cu registrul local de porturi. Numele serviciilor sunt ipoteze.');
+    await grabBanners(j,{grab,log,save,signal});
+    signal.throwIfAborted();
+    j.phase=2;log(j,'Analist servicii',j.stats.banners_identified?'Corelare cu bannerele observate; porturile fără banner rămân ipoteze după număr.':'Corelare cu registrul local de porturi. Numele serviciilor sunt ipoteze.');
     const summary=summarizeResults(j.results,j.ports.length);
-    j.cve=correlate(j.results.filter(r=>r.state==='open'),j.attachments);
-    log(j,'Analist servicii',`Corelare CVE offline: ${j.cve.summary.candidates} candidați pentru ${j.cve.summary.ports_with_cve} porturi deschise (${j.cve.summary.kev} în KEV). Doar lookup, fără exploatare.`);
-    j.analysis=`${j.stats.scanned}/${j.ports.length} porturi verificate. Deschise: ${j.stats.open}; închise: ${j.stats.closed}; neconcludente: ${j.stats.inconclusive}. Reîncercate: ${j.stats.retried||0}. Nu s-au colectat bannere sau versiuni. Detecția de către firewall necesită loguri independente.`;
+    await onlineCves(j,{lookupCves,log,save,signal});
+    j.cve=correlate(j.results.filter(r=>r.state==='open'),j.attachments,j.cve_lookups);
+    log(j,'Analist servicii',`Corelare CVE${!j.cve.summary.online?' offline':j.cve.summary.online===j.cve.summary.candidates?' din NVD live':` (${j.cve.summary.online} din NVD live, restul din baza offline)`}: ${j.cve.summary.candidates} candidați pentru ${j.cve.summary.ports_with_cve} porturi deschise (${j.cve.summary.kev} în KEV). Doar lookup, fără exploatare.`);
+    j.analysis=`${j.stats.scanned}/${j.ports.length} porturi verificate. Deschise: ${j.stats.open}; închise: ${j.stats.closed}; neconcludente: ${j.stats.inconclusive}. Reîncercate: ${j.stats.retried||0}. ${j.stats.banners_received==null?'Nu s-au colectat bannere sau versiuni.':`Bannere primite: ${j.stats.banners_received}; servicii identificate din banner: ${j.stats.banners_identified}.`} Detecția de către firewall necesită loguri independente.`;
     const cveForAI=j.cve.findings.slice(0,8).map(f=>({port:f.port,product:f.product,cve:f.cve,severity:f.severity,kev:f.kev,match:f.match}));
-    if(j.ai_enabled){try{j.analysis_ai=await ai(j,'Analist servicii',{observed_summary:summary,cve_candidates:cveForAI,method:'TCP connect activ. service_hint este exclusiv o ipoteză neverificată. Candidații CVE sunt ipoteze din baza offline, necesită confirmarea serviciului și versiunii; nu confirma exploatabilitatea și nu propune lansarea de module.',sample_limit:32},signal);}catch(e){if(signal.aborted)throw e;log(j,'Analist servicii',e.message);}}
+    if(j.ai_enabled){try{j.analysis_ai=await ai(j,'Analist servicii',{observed_summary:summary,cve_candidates:cveForAI,method:'TCP connect activ, urmat de banner grabbing pe porturile deschise. Când service_verified este true, serviciul și versiunea provin din bannerul anunțat de serviciu (poate fi modificat de administrator); altfel service_hint este o ipoteză după port. Candidații CVE provin din NVD live (potrivire pe versiune) sau din baza offline; sunt ipoteze care necesită confirmarea serviciului și versiunii; nu confirma exploatabilitatea și nu propune lansarea de module.',sample_limit:32},signal);}catch(e){if(signal.aborted)throw e;log(j,'Analist servicii',e.message);}}
     j.phase=3;log(j,'Autor raport','Pregătire raport: sumar complet, porturi deschise, limite și jurnal. JSON păstrează toate probele.');
     if(j.ai_enabled){try{j.summary_ai=await ai(j,'Autor raport',{analysis:j.analysis,observed_summary:summary,cve_candidates:cveForAI,task:'Concluzii și recomandări defensive (patch, restricționare acces), fără a confirma identitatea serviciilor sau exploatabilitatea CVE-urilor și fără a propune lansarea de exploit.'},signal);}catch(e){if(signal.aborted)throw e;log(j,'Autor raport',e.message);}}
     signal.throwIfAborted();

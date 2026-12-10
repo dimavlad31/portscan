@@ -11,6 +11,8 @@ import {parsePorts,describePorts} from './src/scanning.mjs';
 import {correlate} from './src/cve.mjs';
 import {nmapAvailable} from './src/nmap.mjs';
 import {runJob} from './src/runner.mjs';
+import {grabBanner} from './src/banner.mjs';
+import {lookupCves} from './src/cve-online.mjs';
 export {parsePorts} from './src/scanning.mjs';
 
 const root = path.dirname(fileURLToPath(import.meta.url));
@@ -95,10 +97,10 @@ async function ai(j, role, input, signal) {
   return (data.output || []).flatMap(o=>o.content||[]).filter(c=>c.type==='output_text').map(c=>c.text).join('\n') || 'API nu a returnat text utilizabil.';
 }
 let nmapInfo=null;
-async function run(j,controller) {try {await runJob(j,{probe,save,log,ai,controller,serviceHint:port=>hints[port]});} finally {active=null;}}
+async function run(j,controller) {try {await runJob(j,{probe,save,log,ai,controller,serviceHint:port=>hints[port],grab:(target,port,signal)=>grabBanner(target,port,{signal}),lookupCves:(service,signal)=>lookupCves(service,{signal,cacheDir:path.join(store,'cve-cache')})});} finally {active=null;}}
 function stats(j) {return j.stats || {scanned:j.results.length,open:j.results.filter(r=>r.state==='open').length,closed:j.results.filter(r=>r.state==='closed').length,inconclusive:j.results.filter(r=>r.state==='inconclusive').length};}
 function compact(j) {
-  const {ports,results,branches,attachments,review:report,...rest}=j;
+  const {ports,results,branches,attachments,review:report,cve_lookups,...rest}=j;
   return {...rest,review:report&&{lines:report.lines},ports_count:ports.length,allocation:describePorts(ports),stats:stats(j),events:j.events.slice(-200),branches:branches?.map(({ports,unscanned,...branch})=>({...branch,allocation:describePorts(ports),ports_count:ports.length,unscanned_count:branch.unscanned_count ?? unscanned?.length ?? null}))};
 }
 function json(res,code,data) {res.writeHead(code,{'Content-Type':'application/json; charset=utf-8','Cache-Control':'no-store'});res.end(JSON.stringify(data));}
@@ -129,11 +131,15 @@ export const server = http.createServer(async(req,res)=>{
       if(![1,2,4,8].includes(agent_count))throw new Error('Numărul de agenți permis: 1, 2, 4 sau 8.');
       if(![0,1,2].includes(retries))throw new Error('Reîncercările permise pe porturi neconcludente: 0, 1 sau 2.');
       const engine=data.engine ?? 'connect';
+      const banners=data.banners ?? true;
+      const cve_online=data.cve_online ?? true;
+      if(typeof cve_online!=='boolean')throw new Error('Opțiunea cve_online trebuie să fie true sau false.');
+      if(typeof banners!=='boolean')throw new Error('Opțiunea banners trebuie să fie true sau false.');
       if(!['connect','syn','xmas','udp'].includes(engine))throw new Error('Motorul permis: connect, syn, xmas sau udp.');
       if(engine!=='connect'&&!(nmapInfo??=await nmapAvailable()))throw new Error('Motoarele nmap (SYN/Xmas/UDP) necesită nmap (cu Npcap) instalat și, de regulă, drepturi de Administrator.');
       const config=aiConfig();
       if(config.provider==='openai'&&!process.env.OPENAI_API_KEY)throw new Error('OPENAI_API_KEY nu este configurată.');
-      const j={id:randomUUID(),target,ports,concurrency,agent_count,retries,engine,stats:{scanned:0,open:0,closed:0,inconclusive:0,retried:0},ai_enabled:config.enabled,provider:config.provider,model:config.model,started:new Date().toISOString(),status:'running',phase:0,results:[],events:[],...(config.provider==='ollama'?{}:{ai_calls:[]}),analysis:'',plan:'',cve:null};
+      const j={id:randomUUID(),target,ports,concurrency,agent_count,retries,engine,banners,cve_online,stats:{scanned:0,open:0,closed:0,inconclusive:0,retried:0},ai_enabled:config.enabled,provider:config.provider,model:config.model,started:new Date().toISOString(),status:'running',phase:0,results:[],events:[],...(config.provider==='ollama'?{}:{ai_calls:[]}),analysis:'',plan:'',cve:null};
       const controller=new AbortController(); jobs.set(j.id,j); active={id:j.id,controller}; save(j);json(res,202,compact(j)); void run(j,controller);return;
     }
     const match=url.pathname.match(/^\/api\/jobs\/([a-f0-9-]+)(?:\/(cancel|pdf|json|results|evidence))?$/);
@@ -144,7 +150,7 @@ export const server = http.createServer(async(req,res)=>{
         const rows=validateEvidence(await body(req,6000000),j);
         if((j.attachments?.length||0)+rows.length>50000)throw Error('Limita cumulată este 50.000.');
         j.attachments=[...new Map([...(j.attachments||[]),...rows].map(r=>[JSON.stringify(r),r])).values()];
-        j.cve=correlate(j.results.filter(r=>r.state==='open'),j.attachments);
+        j.cve=correlate(j.results.filter(r=>r.state==='open'),j.attachments,j.cve_lookups);
         delete j.review;save(j);return json(res,200,{count:j.attachments.length});
       }
       if(j.finished&&req.method==='GET'&&match[2]!=='results')j.review??=review(j,jobs.values());

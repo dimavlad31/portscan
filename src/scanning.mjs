@@ -31,6 +31,6 @@ export async function scanPool(ports,concurrency,signal,scan) {
 }
 export function summarizeResults(results,requested=results.length) {
   const counts={open:0,closed:0,inconclusive:0},errors={};const open=[];
-  for(const r of results){if(r.state in counts)counts[r.state]++;if(r.state==='open'&&open.length<32)open.push({port:r.port,service_hint:r.service,service_verified:false});if(r.state==='inconclusive')errors[r.evidence]=(errors[r.evidence]||0)+1;}
+  for(const r of results){if(r.state in counts)counts[r.state]++;if(r.state==='open'&&open.length<32)open.push({port:r.port,service_hint:r.service,service_verified:!!r.service_verified,...(r.version?{product:r.product,version:r.version}:{}),...(r.banner?{banner:r.banner.slice(0,120)}:{})});if(r.state==='inconclusive')errors[r.evidence]=(errors[r.evidence]||0)+1;}
   return {requested,scanned:results.length,counts,open_sample:open,open_omitted:Math.max(0,counts.open-open.length),inconclusive_evidence:errors};
 }
